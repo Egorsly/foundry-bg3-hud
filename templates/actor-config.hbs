@@ -1,0 +1,87 @@
+<div class="bg3hud-config-body">
+  <fieldset>
+    <legend>Ресурсы хода (база)</legend>
+    <div class="bg3hud-row3">
+      <label class="bg3hud-num"><span><span class="bg3hud-dot action" style="--c:{{colors.action}}"></span>Действия</span>
+        <input type="number" name="base.action" value="{{cfg.base.action}}" min="0" step="1"></label>
+      <label class="bg3hud-num"><span><span class="bg3hud-dot bonus" style="--c:{{colors.bonus}}"></span>Бонусные</span>
+        <input type="number" name="base.bonus" value="{{cfg.base.bonus}}" min="0" step="1"></label>
+      <label class="bg3hud-num"><span><span class="bg3hud-dot reaction" style="--c:{{colors.reaction}}"></span>Реакции</span>
+        <input type="number" name="base.reaction" value="{{cfg.base.reaction}}" min="0" step="1"></label>
+    </div>
+    <div class="bg3hud-row3">
+      <label class="bg3hud-num">Атак за действие «Атака»
+        <input type="number" name="attacks" value="{{cfg.attacks}}" min="1" step="1" placeholder="авто: {{detectedAttacks}}"></label>
+      <label class="bg3hud-num">Скорость, {{units}}
+        <input type="number" name="speed" value="{{cfg.speed}}" min="0" step="5" placeholder="авто: {{detectedSpeed}}"></label>
+      <label class="bg3hud-check"><input type="checkbox" name="trackMovement" {{checked cfg.trackMovement}}> Учитывать передвижение</label>
+    </div>
+    <p class="hint">Пустое поле — значение определяется автоматически (по «Дополнительной атаке» и скорости ходьбы).</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Заклинания на хотбаре</legend>
+    <label class="bg3hud-check"><input type="radio" name="spellMode" value="fixed" {{checked spellFixed}}>
+      <span><b>Фиксированный список</b> — хотбар меняете только вы</span></label>
+    <label class="bg3hud-check"><input type="radio" name="spellMode" value="prepared" {{checked spellPrepared}}>
+      <span><b>Подготовка</b> — на хотбаре только подготовленные заклинания</span></label>
+    <p class="hint">«Подготовка»: сняли подготовку — плитка уходит, подготовили — появляется. Заклинание того же круга встаёт
+      в освободившуюся ячейку; другого круга — рядом с заклинаниями своего круга, всегда в пустую ячейку. Остальные ячейки не двигаются.
+      При включении режима хотбар сразу приводится к текущей подготовке.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Свои счётчики</legend>
+    <div class="bg3hud-dropzone">
+      <i class="fas fa-hand-holding"></i>
+      Перетащите сюда предмет с листа — например «Ки», «Ярость», «Вдохновение барда».
+      Счётчик привяжется к предмету и всегда будет равен ему: заряды (Ки, Ярость) или, если зарядов нет, количество (стрелы, зелья). Трата в HUD меняет сам предмет.
+    </div>
+
+    {{#each trackers}}
+      <div class="bg3hud-trk-row {{#if linked}}linked{{/if}}">
+        <input type="hidden" name="trackers.{{index}}.id" value="{{id}}">
+        <input type="hidden" name="trackers.{{index}}.itemId" value="{{itemId}}">
+        <input type="hidden" name="trackers.{{index}}.img" value="{{img}}" data-img>
+        <button type="button" class="bg3hud-trk-icon" data-action="pickImg" data-tooltip="Выбрать иконку">
+          <img src="{{imgShown}}">
+        </button>
+        <input type="text" name="trackers.{{index}}.label" value="{{label}}" placeholder="Название" class="trk-label">
+        {{#if linked}}
+          <input type="hidden" name="trackers.{{index}}.max" value="{{max}}">
+          <input type="hidden" name="trackers.{{index}}.reset" value="none">
+          <input type="hidden" name="trackers.{{index}}.items" value="">
+          <span class="trk-linked"><i class="fas fa-link"></i> {{linkedKind}} «{{linkedName}}»: <b>{{linkedUses}}</b></span>
+        {{else}}
+          <input type="number" name="trackers.{{index}}.max" value="{{max}}" min="0" step="1" class="trk-max" data-tooltip="Максимум">
+          <select name="trackers.{{index}}.reset" class="trk-reset" data-tooltip="Когда сбрасывать">{{selectOptions @root.resetChoices selected=reset}}</select>
+        {{/if}}
+        <input type="color" name="trackers.{{index}}.color" value="{{color}}" class="trk-color" data-tooltip="Цвет кружков">
+        <button type="button" class="trk-del" data-action="removeTracker" data-index="{{index}}" data-tooltip="Удалить"><i class="fas fa-trash"></i></button>
+        {{#unless linked}}
+          <input type="text" name="trackers.{{index}}.items" value="{{items}}" placeholder="Тратить при использовании: имя предмета, имя…" class="trk-items">
+        {{/unless}}
+      </div>
+    {{/each}}
+    <button type="button" data-action="addTracker"><i class="fas fa-plus"></i> Добавить пустой счётчик</button>
+  </fieldset>
+
+  <fieldset>
+    <legend>Активные модификаторы</legend>
+    {{#if hasMods}}
+      <ul class="bg3hud-mods">
+        {{#each effectMods}}<li><i class="fas fa-bolt"></i> {{key}}: <b>{{#if (gt value 0)}}+{{/if}}{{value}}</b> <small>(активные эффекты)</small></li>{{/each}}
+        {{#each apiMods}}<li><i class="fas fa-code"></i> {{label}} — {{key}}: <b>{{#if (gt value 0)}}+{{/if}}{{value}}</b>
+          <a data-action="removeMod" data-id="{{id}}" data-tooltip="Снять"><i class="fas fa-times"></i></a></li>{{/each}}
+      </ul>
+    {{else}}
+      <p class="hint">Нет. Эффекты добавляют ресурсы ключом <code>flags.bg3-hud.bonus.action</code> (режим «Добавить»),
+        макросы — через API <code>addModifier</code> / <code>grant</code>. См. API.md.</p>
+    {{/if}}
+  </fieldset>
+
+  <footer class="bg3hud-footer">
+    <button type="button" data-action="resetState"><i class="fas fa-arrow-rotate-left"></i> Сбросить все счётчики</button>
+    <button type="submit"><i class="fas fa-save"></i> Сохранить</button>
+  </footer>
+</div>

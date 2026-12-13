@@ -1,0 +1,63 @@
+{
+  "id": "bg3-hud",
+  "title": "BG3 HUD (v14)",
+  "description": "Интерфейс в стиле Baldur's Gate 3 для Foundry VTT v14 / dnd5e 6.1.x: портрет с HP, хотбар с drag&drop, оружие, ячейки заклинаний, эффекты и счётчик действий (действие / бонус / реакция / атаки / передвижение / свои счётчики). Библиотека базовых действий (Захват, Толчок, Рывок, Отход, Уклонение, Высвобождение, Засада, Поиск, Прыжок, Стабилизация), свои плитки-макросы.. Лёгкая переработка идеи модуля BG3 Inspired HUD.",
+  "version": "1.11.3",
+  "authors": [
+    {
+      "name": "Егор"
+    }
+  ],
+  "compatibility": {
+    "minimum": "14.371",
+    "maximum": "14"
+  },
+  "esmodules": [
+    "scripts/main.js"
+  ],
+  "styles": [
+    "styles/bg3-hud.css"
+  ],
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "6.1.2",
+          "maximum": "6.1.99"
+        }
+      }
+    ],
+    "recommends": [
+      {
+        "id": "gm-hub",
+        "type": "module",
+        "reason": "Анимация прыжка по дуге с тенью, видимая всем (gm-hub 2.2.4+, подмодуль flight)"
+      },
+      {
+        "id": "midi-qol",
+        "type": "module",
+        "reason": "Синхронизация реакции/бонусного действия с эффектами MIDI"
+      },
+      {
+        "id": "dae",
+        "type": "module",
+        "reason": "Модификаторы счётчика через активные эффекты (flags.bg3-hud.bonus.*)"
+      }
+    ]
+  },
+  "flags": {
+    "hotReload": {
+      "extensions": [
+        "css",
+        "hbs"
+      ],
+      "paths": [
+        "styles",
+        "templates"
+      ]
+    }
+  },
+  "socket": true
+}
