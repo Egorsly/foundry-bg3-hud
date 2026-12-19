@@ -395,7 +395,7 @@ export class BG3Hud {
     }
 
     const a = snap.attacks;
-    if (a.multiattack || a.perAction > 1 || a.pool > 0) {
+    if (a.capped || a.multiattack || a.perAction > 1 || a.pool > 0) {
       const txt = a.multiattack ? "∞" : a.pool > 0 ? `${a.pool}` : `×${a.perAction}`;
       const tip = a.multiattack ? L.multiattack
         : `${L.attack}: ${a.perAction}${a.pool > 0 ? `<br>Осталось бесплатных атак: ${a.pool}` : ""}`;

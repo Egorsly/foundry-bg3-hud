@@ -113,7 +113,7 @@ export function effectiveState(actor, ctx = combatCtx(actor)) {
   const clearTurn = () => {
     clear(["turn"]);
     for (const k of Object.keys(s.granted)) s.granted[k] = 0;
-    s.attackPool = 0; s.multiattack = false; s.moved = 0; s.dashes = 0;
+    s.attackPool = 0; s.multiattack = false; s.attacksUsed = 0; s.moved = 0; s.dashes = 0;
   };
 
   const curCombat = ctx?.id ?? null;
@@ -124,6 +124,14 @@ export function effectiveState(actor, ctx = combatCtx(actor)) {
   if (ctx) {
     if (s.round !== ctx.round) { clear(["round"]); s.round = ctx.round; }
     if (ctx.isTurn && s.turnKey !== ctx.turnKey) { clearTurn(); s.turnKey = ctx.turnKey; }
+  }
+  // Лимит мог появиться уже после открытия пула. Нормализуем копию для
+  // HUD, preUseActivity и API до любых проверок и списаний.
+  const cap = capOf(actor, "attack");
+  if (cap !== null) {
+    const remaining = Math.max(0, cap - (s.attacksUsed ?? 1));
+    s.attackPool = s.multiattack ? remaining : Math.min(s.attackPool, remaining);
+    s.multiattack = false;
   }
   return s;
 }
@@ -143,9 +151,23 @@ function modSum(actor, key) {
 //   cap.attack = 1        одна атака за действие «Атака», сколько бы ни было Доп. атак
 //   cap.actionOrBonus = 1 действие ИЛИ бонусное действие за ход, не оба
 function capOf(actor, key) {
-  const v = actor.getFlag(MODULE_ID, "cap")?.[key];
-  const n = Number(v);
-  return (v === undefined || v === null || v === "" || !Number.isFinite(n)) ? null : n;
+  const value = actor.getFlag(MODULE_ID, "cap")?.[key];
+  let cap = value == null || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
+  // В v14 изменения системного ActiveEffect могут отсутствовать в getFlag.
+  // Читаем числовые потолки напрямую. Повторный учёт того же лимита безопасен.
+  if (key !== "attack" && key !== "actionOrBonus") return cap;
+  const path = "flags." + MODULE_ID + ".cap." + key;
+  for (const effect of actor.effects ?? []) {
+    if (effect.disabled || effect.isSuppressed || effect.active === false) continue;
+    const changes = effect.system?.changes ?? effect._source?.system?.changes;
+    if (!changes) continue;
+    for (const change of (changes.values?.() ?? Object.values(changes))) {
+      if (change?.key !== path || !["override", "downgrade"].includes(change.type)) continue;
+      const n = Number(change.value);
+      if (Number.isInteger(n) && n > 0) cap = cap === null ? n : Math.min(cap, n);
+    }
+  }
+  return cap;
 }
 
 function hasStatus(actor, list) {
@@ -171,6 +193,7 @@ export function limits(actor, s) {
   }
   out.attacksPerAction = Math.max(1, (cfg.attacks ?? detectAttacks(actor)) + modSum(actor, "attack"));
   const capAtk = capOf(actor, "attack");
+  out.attackCap = capAtk;
   if (capAtk !== null) out.attacksPerAction = Math.max(1, Math.min(out.attacksPerAction, capAtk));
   const speed = cfg.speed ?? detectSpeed(actor);
   out.speed = speed;
@@ -311,6 +334,7 @@ export function snapshot(actor) {
     reaction: res("reaction", lim.reaction),
     attacks: {
       perAction: lim.attacksPerAction,
+      capped: lim.attackCap !== null,
       pool: s.attackPool || 0,
       multiattack: !!s.multiattack
     },
@@ -405,7 +429,7 @@ export function reset(actor, { all = false } = {}) {
       if (all || resetScopeOf(k, cfg) === "turn") s.spent[k] = 0;
     }
     for (const k of Object.keys(s.granted)) s.granted[k] = 0;
-    s.attackPool = 0; s.multiattack = false; s.moved = 0; s.dashes = 0;
+    s.attackPool = 0; s.multiattack = false; s.attacksUsed = 0; s.moved = 0; s.dashes = 0;
   });
 }
 
@@ -569,9 +593,21 @@ function applyCost(s, lim, plan) {
   if (plan.type === "action" && plan.weaponAttack) {
     // атака в действии «Атака»: первая тратит действие и открывает пул,
     // остальные берутся из пула (Дополнительная атака) или бесплатны (Мультиатака)
-    if (s.multiattack) { /* атаки мультиатаки бесплатны */ }
-    else if (s.attackPool > 0) s.attackPool -= 1;
-    else { take("action"); s.attackPool = Math.max(0, lim.attacksPerAction - 1); }
+    if (s.multiattack || s.attackPool > 0) {
+      if (!s.multiattack) s.attackPool -= 1;
+      s.attacksUsed = (s.attacksUsed ?? 1) + 1;
+    } else {
+      take("action");
+      s.attacksUsed = 1;
+      s.attackPool = Math.max(0, lim.attacksPerAction - 1);
+    }
+    if (plan.multiattack && lim.attackCap === null) s.multiattack = true;
+  } else if (plan.type === "action" && plan.multiattack) {
+    // Отдельная кнопка мультиатаки уже оплачивает действие, но сама не бьёт.
+    take("action");
+    s.attacksUsed = 0;
+    s.multiattack = lim.attackCap === null;
+    s.attackPool = lim.attackCap ?? 0;
   } else if (plan.type) {
     take(plan.type);
   }
@@ -630,7 +666,6 @@ function onPostUse(activity, usageConfig, source = "dnd5e") {
     mutate(plan.actor, (s, lim) => {
       const take = (k) => { s.spent[k] = Math.min(maxOf(k, lim), (Number(s.spent[k]) || 0) + 1); };
       applyCost(s, lim, plan);
-      if (plan.multiattack) s.multiattack = true;
       if (plan.dash) s.dashes = (s.dashes || 0) + 1;
       if (plan.actionSurge) s.granted.action = (Number(s.granted.action) || 0) + 1;
       for (const id of plan.trackers) take(id);
