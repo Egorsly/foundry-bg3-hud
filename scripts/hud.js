@@ -202,11 +202,11 @@ export class BG3Hud {
     if (this._animActor !== actor.uuid) this._group = "all";
     this._animActor = actor.uuid;
     this.root.innerHTML = `
-      ${this._htmlEffects(ctx)}
       <div class="bg3-main">
         ${this._htmlPortrait(ctx)}
         ${this._htmlWeapons(ctx)}
         <section class="bg3-center">
+          ${this._htmlEffects(ctx)}
           <div class="bg3-topline" data-zone="economy">
             <div class="bg3-strip">
               ${this._htmlEconomy(ctx)}
@@ -639,7 +639,7 @@ export class BG3Hud {
       if (!e.isTemporary) continue;
       list.push(e);
     }
-    if (!list.length) return `<div class="bg3-effects"></div>`;
+    if (!list.length) return "";
     const html = list.map(e => {
       const dur = e.duration?.label ? `<br><i>${esc(e.duration.label)}</i>` : "";
       const src = e.parent instanceof Item ? `<br><small>${esc(e.parent.name)}</small>` : "";

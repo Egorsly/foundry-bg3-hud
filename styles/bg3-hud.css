@@ -58,13 +58,15 @@ body.bg3hud-hide-macrobar #hotbar { display: none !important; }
 #bg3-hud .bg3-grid-wrap::after { left: auto; right: -9px; transform: scaleX(-1); }
 
 /* ── эффекты ────────────────────────────────────────────────────────── */
-#bg3-hud .bg3-effects {
+#bg3-hud .bg3-center > .bg3-effects {
   display: flex;
   flex-wrap: wrap-reverse;
   gap: 3px;
-  margin: 0 0 4px 150px;
-  max-width: 640px;
-  min-height: 1px;
+  align-self: stretch;
+  contain: inline-size;
+  justify-content: center;
+  margin-bottom: 4px;
+  pointer-events: none;
 }
 #bg3-hud .bg3-effect {
   width: 30px; height: 30px;
