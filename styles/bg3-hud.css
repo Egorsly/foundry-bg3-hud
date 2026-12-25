@@ -192,9 +192,21 @@ body.bg3hud-hide-macrobar #hotbar { display: none !important; }
 #bg3-hud .bg3-center {
   display: flex; flex-direction: column; align-items: center;
 }
+/* Ширину задают сетка и вкладки, независимо от количества ресурсов. */
 #bg3-hud .bg3-topline {
-  display: flex; justify-content: center; align-items: stretch;
-  flex-wrap: wrap; max-width: min(940px,85vw);
+  contain: inline-size;
+  align-self: stretch;
+}
+#bg3-hud .bg3-strip {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+}
+#bg3-hud .bg3-topline.dragover { outline: 1px solid #fff2c8; }
+#bg3-hud .bg3-cell[hidden] { display: none !important; }
+#bg3-hud .bg3-weapons { min-width: calc(2 * var(--bg3-cell-big) + 18px); }
+#bg3-hud .bg3-weapons.concealed { visibility: hidden; }
+#bg3-hud .bg3-grid.no-match::before {
+  content: "Нет ячеек этой категории"; grid-column: 1 / -1; grid-row: 1 / -1;
+  place-self: center; color: #dec69c; font-size: 13px;
 }
 #bg3-hud .bg3-tabs {
   display: flex; justify-content: center; gap: 2px;
@@ -214,20 +226,19 @@ body.bg3hud-hide-macrobar #hotbar { display: none !important; }
 #bg3-hud button:hover:enabled { filter: brightness(1.35); cursor: pointer; }
 #bg3-hud button:focus-visible { outline: 2px solid #ffdc93; }
 #bg3-hud button i { margin: 0; }
-#bg3-hud:not(.highlighting) .bg3-cell.muted:not(:hover,.dragover) { opacity: .26; }
-
-/* ── счётчик действий ───────────────────────────────────────────────── */
-#bg3-hud .bg3-economy {
-  display: flex; align-items: center; gap: 10px;
-  padding: 4px 10px; flex-wrap: wrap; justify-content: center;
-  border-radius: 6px 6px 0 0;
-  background: var(--slate);
-  border: 1px solid rgba(110, 91, 61, 0.6);
+#bg3-hud .bg3-economy, #bg3-hud .bg3-slots { display: contents; }
+#bg3-hud :is(.bg3-eco-group,.bg3-slot-group,.bg3-move) {
+  flex: none; min-width: 40px; height: 40px;
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  padding: 0 6px; border: 1px solid #171311;
+  background: linear-gradient(#1b1b1c,#323232 65%,#212023);
+  box-shadow: inset 0 0 6px #000b,inset 0 -1px #907757;
 }
-#bg3-hud .bg3-economy.turn { border-color: var(--bg3-border-hi); box-shadow: 0 0 8px rgba(201, 168, 106, 0.35); }
-#bg3-hud .bg3-economy.peace { opacity: 0.85; }
-#bg3-hud .bg3-eco-group { display: flex; align-items: center; gap: 3px; }
-
+#bg3-hud .turn .bg3-eco-group { border-bottom-color: #ddb874; }
+#bg3-hud .bg3-charges { display: grid; grid-template-rows: auto auto; grid-auto-flow: column; gap: 4px; align-items: center; }
+#bg3-hud .bg3-charges:has(.bg3-count), #bg3-hud .bg3-charges:has(:only-child) { display: flex; }
+#bg3-hud .bg3-charges .bg3-pip-tracker { width: 10px; height: 10px; }
+#bg3-hud .bg3-charges .bg3-count { color: #fff3cc; }
 #bg3-hud .bg3-pip {
   --c: #fff;
   display: inline-block;
@@ -263,39 +274,39 @@ body.bg3hud-hide-macrobar #hotbar { display: none !important; }
 
 #bg3-hud .bg3-move {
   position: relative;
-  width: 96px; height: 14px;
+  width: 81px; height: 40px;
   border: 1px solid #000;
-  outline: 1px solid #6d5a2c;
-  border-radius: 7px;
+  border-radius: 0;
   background: #1d180b;
   overflow: hidden;
   cursor: pointer;
 }
 #bg3-hud .bg3-move-fill {
-  position: absolute; left: 0; top: 0; bottom: 0;
+  position: absolute; left: 0; bottom: 5px; height: 4px;
   background: linear-gradient(180deg, #f3d36b, #9b7a1f);
 }
 #bg3-hud .bg3-move span {
   position: relative; display: block; text-align: center;
-  font-size: 10px; line-height: 12px; font-weight: bold;
+  font-size: 13px; line-height: 16px; font-weight: bold;
   color: #fff; text-shadow: 0 0 2px #000, 0 0 3px #000;
 }
-#bg3-hud .bg3-economy.dragover { border-color: #fff2c8; box-shadow: 0 0 12px rgba(255, 230, 160, 0.8); }
+
 #bg3-hud .bg3-tracker.missing { opacity: 0.4; filter: grayscale(1); }
 #bg3-hud .bg3-trk-img { width: 18px; height: 18px; border: 0; border-radius: 3px; margin-right: 2px; }
 
 /* ── ячейки заклинаний ──────────────────────────────────────────────── */
-#bg3-hud .bg3-slots { display: flex; gap: 1px; flex-wrap: wrap; justify-content: center; }
-#bg3-hud .bg3-slot-group { display: flex; align-items: center; gap: 3px; cursor: default; background: var(--slate); padding: 6px; border: 1px solid #776042; }
-#bg3-hud .bg3-slot-lvl { font-size: 12px; color: #ffe3b5; margin-right: 1px; font-family: serif; }
+#bg3-hud .bg3-slot-group { flex-direction: column; gap: 1px; cursor: default; }
+#bg3-hud .bg3-slot-lvl { font: bold 12px/12px Georgia, serif; color: #fff9eb; text-shadow: 0 1px 2px #000; }
+#bg3-hud .bg3-squares { display: grid; grid-template-columns: repeat(2, 9px); gap: 3px; height: 21px; }
+#bg3-hud .bg3-slot-count { font-size: 12px; color: #ccf7ff; }
 #bg3-hud .bg3-slot {
-  --c: #4b8fe2;
   width: 9px; height: 9px;
-  border: 1px solid #defbff99;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--c) 60%, white), var(--c));
-  box-shadow: 0 0 4px var(--c);
+  background: #79f3ff; border: 1px solid #31cde9;
+  box-shadow: 0 0 5px #1ddfff, inset 0 0 3px #fff;
 }
-#bg3-hud .bg3-slot.spent { background: #15171c; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 50%, #222); }
+#bg3-hud .pact .bg3-slot { background: var(--c); border-color: #efbaff; box-shadow: 0 0 5px var(--c); }
+#bg3-hud .bg3-slot.spent { background: #10191e; border-color: #6794a0; box-shadow: none; }
+#bg3-hud .pact .bg3-slot.spent { border-color: #9977a8; }
 
 /* ── сетка ──────────────────────────────────────────────────────────── */
 #bg3-hud .bg3-grid {

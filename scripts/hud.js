@@ -98,6 +98,28 @@ export class BG3Hud {
     this._timer = setTimeout(() => this.render().catch(e => ERR("render", e)), CFG.RENDER_DEBOUNCE_MS);
   }
 
+  _sizeResources() {
+    // Масштабируем только ресурсы. Подбираем минимум строк с читаемыми значками.
+    const bar = this.root.querySelector(".bg3-topline");
+    const strip = bar.querySelector(".bg3-strip");
+    const width = bar.clientWidth;
+    if (!width) return;
+    const widths = [...strip.querySelectorAll(".bg3-eco-group,.bg3-move,.bg3-slot-group")]
+      .map(el => el.offsetWidth);
+    const countRows = scale => {
+      let rows = 1, used = 0;
+      for (const w of widths) {
+        if ((used + w) * scale > width - 2) { rows++; used = 0; }
+        used += w;
+      }
+      return rows;
+    };
+    const rows = countRows(0.78);
+    let scale = 1;
+    while (scale > 0.78 && countRows(scale) > rows) scale = Math.round((scale - 0.01) * 100) / 100;
+    strip.style.zoom = String(scale);
+  }
+
   _fit() {
     const { offsetWidth: w, offsetHeight: h, style } = this.root;
     if (!w || !h) return;
@@ -185,18 +207,21 @@ export class BG3Hud {
         ${this._htmlPortrait(ctx)}
         ${this._htmlWeapons(ctx)}
         <section class="bg3-center">
-          <div class="bg3-topline">
-            ${this._htmlEconomy(ctx)}
-            ${this._htmlSlots(ctx)}
+          <div class="bg3-topline" data-zone="economy">
+            <div class="bg3-strip">
+              ${this._htmlEconomy(ctx)}
+              ${this._htmlSlots(ctx)}
+            </div>
           </div>
           ${this._htmlGrid(ctx)}
-          <div class="bg3-tabs" role="group" aria-label="Подсветка ячеек">
+          <div class="bg3-tabs" role="group" aria-label="Фильтр ячеек">
             ${Object.entries({all:"Все", common:"Общие", spell:"Заклинания", gear:"Предметы", custom:"Свои"})
               .map(([id,label]) => `<button type="button" data-action="focusGroup" data-group="${id}">${label}</button>`).join("")}
           </div>
         </section>
         ${this._htmlSide(ctx)}
       </div>`;
+    this._sizeResources();
     this._focusGroup(this._group);
     this._fit();
     this._playAnim(prevAnim);
@@ -438,28 +463,30 @@ export class BG3Hud {
       const icon = t.img ? `<img src="${esc(t.img)}" class="bg3-trk-img" draggable="false">` : "";
       const tip = t.missing ? `${t.label}: предмет не найден` : `${t.label}: ${t.left}/${t.max}${t.linked ? (t.source === "quantity" ? " (количество предмета)" : " (заряды предмета)") : ""}`;
       groups.push(`<div class="bg3-eco-group bg3-tracker ${t.missing ? "missing" : ""}" data-tooltip="${esc(tip)}">
-        ${icon}${this._pips(t.id, { ...t }, t.max, color, { extraCls: "bg3-pip-tracker" })}</div>`);
+        ${icon}<span class="bg3-charges">${this._pips(t.id, { ...t }, t.max, color, { extraCls: "bg3-pip-tracker" })}</span></div>`);
     }
 
     const cls = snap.inCombat ? (snap.isTurn ? "turn" : "waiting") : "peace";
-    return `<div class="bg3-economy ${cls}" data-zone="economy">${groups.join("")}</div>`;
+    return `<div class="bg3-economy ${cls}">${groups.join("")}</div>`;
   }
 
   _htmlSlots({ actor }) {
     const spells = actor.system.spells ?? {};
     const groups = [];
-    const diamonds = (value, max, color) =>
-      Array.from({ length: max }, (_, i) => `<span class="bg3-slot ${i < value ? "" : "spent"}" style="--c:${color}"></span>`).join("");
+    const squares = (value, max, color) => {
+      if (max > 4) return `<span class="bg3-slot-count">${Number(value) || 0}/${Number(max)}</span>`;
+      return `<span class="bg3-squares">${Array.from({ length: max }, (_, i) => `<span class="bg3-slot ${i < value ? "" : "spent"}" style="--c:${color}"></span>`).join("")}</span>`;
+    };
     for (let lvl = 1; lvl <= 9; lvl++) {
       const s = spells[`spell${lvl}`];
       if (!(s?.max > 0)) continue;
       groups.push(`<div class="bg3-slot-group" data-hl="slotmax:${lvl}" data-tooltip="${esc(`${L.slots} ${lvl} круга: ${s.value}/${s.max}<br><i>Подсвечены заклинания ${lvl > 1 ? `1–${lvl}` : "1"} круга — их можно наложить этой ячейкой</i>`)}">
-        <span class="bg3-slot-lvl">${ROMAN[lvl]}</span>${diamonds(s.value, s.max, CFG.COLORS.slot)}</div>`);
+        <span class="bg3-slot-lvl">${ROMAN[lvl]}</span>${squares(s.value, s.max, CFG.COLORS.slot)}</div>`);
     }
     const p = spells.pact;
     if (p?.max > 0) {
       groups.push(`<div class="bg3-slot-group pact" data-hl="slotmax:${p.level}" data-tooltip="${esc(`${L.pact} (${p.level} круг): ${p.value}/${p.max}<br><i>Подсвечены заклинания, которые можно наложить этой ячейкой</i>`)}">
-        <span class="bg3-slot-lvl">Д</span>${diamonds(p.value, p.max, CFG.COLORS.pact)}</div>`);
+        <span class="bg3-slot-lvl">Д</span>${squares(p.value, p.max, CFG.COLORS.pact)}</div>`);
     }
     return groups.length ? `<div class="bg3-slots">${groups.join("")}</div>` : "";
   }
@@ -674,9 +701,17 @@ export class BG3Hud {
     for (const btn of this.root.querySelectorAll(".bg3-tabs button")) {
       btn.setAttribute("aria-pressed", String(btn.dataset.group === group));
     }
-    for (const cell of this.root.querySelectorAll(".bg3-grid [data-category]")) {
-      cell.classList.toggle("muted", group !== "all" && cell.dataset.category !== group);
+    // Скрываем узлы без изменения data-key и порядка в DOM.
+    const grid = this.root.querySelector(".bg3-grid");
+    for (const cell of grid.children) {
+      cell.hidden = group !== "all" && cell.dataset.category !== group;
     }
+    const weapons = this.root.querySelector(".bg3-weapons");
+    for (const cell of weapons.children) {
+      cell.hidden = group !== "all" && cell.dataset.category !== group;
+    }
+    weapons.classList.toggle("concealed", !weapons.querySelector(":not([hidden])"));
+    grid.classList.toggle("no-match", !grid.querySelector(".bg3-cell:not([hidden])"));
   }
 
   async _onClick(ev) {
@@ -697,7 +732,7 @@ export class BG3Hud {
     const actEl = t.closest("[data-action]");
     const action = actEl?.dataset.action;
     switch (action) {
-      case "focusGroup": return this._focusGroup(this._group === actEl.dataset.group ? "all" : actEl.dataset.group);
+      case "focusGroup": return this._focusGroup(actEl.dataset.group);
       case "config": return new ActorConfigApp(actor).render(true);
       case "portrait":
         if (this.token) { this.token.control({ releaseOthers: true }); canvas.animatePan({ x: this.token.center.x, y: this.token.center.y, duration: 250 }); }
