@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-80 -80 160 160">
+ <defs>
+  <linearGradient id="gold" x2=".22" y2="1">
+   <stop stop-color="#fff1b7"/><stop offset=".18" stop-color="#a67140"/><stop offset=".4" stop-color="#f8d898"/><stop offset=".65" stop-color="#775133"/><stop offset=".84" stop-color="#d4ae71"/><stop offset="1" stop-color="#704635"/>
+  </linearGradient>
+  <g id="spire" stroke="#29170d" stroke-width=".8" fill="#b68e59">
+   <path d="M-17-66 Q-5-69 0-79 Q5-69 17-66 L0-69Z"/>
+   <path d="M0-76 4-70 0-65-4-70Z" fill="#ffedb2"/>
+   <path d="M0-74 2-70 0-68-2-70Z" fill="#613525"/>
+  </g>
+ </defs>
+ <g fill="none">
+  <circle r="65" stroke="#140e0c" stroke-width="12"/>
+  <circle r="65" stroke="url(#gold)" stroke-width="9"/>
+  <circle r="65" stroke="#422b1f" stroke-width="5"/>
+  <circle r="65" stroke="url(#gold)" stroke-width="4" stroke-dasharray="1.6 2.48"/>
+  <circle r="59" stroke="#fdd792" stroke-width=".8"/>
+ </g>
+ <use href="#spire" transform="rotate(0)"/>
+ <use href="#spire" transform="rotate(30)"/>
+ <use href="#spire" transform="rotate(60)"/>
+ <use href="#spire" transform="rotate(90)"/>
+ <use href="#spire" transform="rotate(120)"/>
+ <use href="#spire" transform="rotate(150)"/>
+ <use href="#spire" transform="rotate(180)"/>
+ <use href="#spire" transform="rotate(210)"/>
+ <use href="#spire" transform="rotate(240)"/>
+ <use href="#spire" transform="rotate(270)"/>
+ <use href="#spire" transform="rotate(300)"/>
+ <use href="#spire" transform="rotate(330)"/>
+</svg>
