@@ -58,6 +58,9 @@ export class BG3Hud {
     this.root.id = "bg3-hud";
     this.root.classList.add("bg3-hud", "hidden");
     document.body.appendChild(this.root);
+    this._fitObserver = new ResizeObserver(() => this._fit());
+    this._fitObserver.observe(this.root);
+    window.addEventListener("resize", () => this._fit());
     this._bindEvents();
     this._registerHooks();
     this.applyStyle();
@@ -95,12 +98,23 @@ export class BG3Hud {
     this._timer = setTimeout(() => this.render().catch(e => ERR("render", e)), CFG.RENDER_DEBOUNCE_MS);
   }
 
+  _fit() {
+    const { offsetWidth: w, offsetHeight: h, style } = this.root;
+    if (!w || !h) return;
+    const available = window.innerWidth - 32;
+    const scale = Math.min((setting("scale") ?? 100) / 100, available / w,
+      (window.innerHeight - (setting("bottomOffset") ?? 8) - 16) / h);
+    const limit = Math.max(0, (available - w * scale) / 2);
+    style.setProperty("--bg3-scale", Math.max(0.01, scale));
+    style.setProperty("--bg3-shift", Math.min(limit, Math.max(-limit, setting("horizontalOffset") ?? 0)) + "px");
+  }
+
   applyStyle() {
     if (!this.root) return;
     const st = this.root.style;
-    st.setProperty("--bg3-scale", (setting("scale") ?? 100) / 100);
+    this._fit();
     st.setProperty("--bg3-bottom", `${setting("bottomOffset") ?? 8}px`);
-    st.setProperty("--bg3-shift", `${setting("horizontalOffset") ?? 0}px`);
+
     this.root.classList.toggle("show-names", !!setting("showItemNames"));
     const visible = this.enabled && !!this.actor;
     const mode = setting("hideMacroBar");
@@ -163,21 +177,28 @@ export class BG3Hud {
     const snap = E.snapshot(actor);
     const ctx = { actor, snap, layout, cfg: E.getConfig(actor) };
     const prevAnim = this._animActor === actor.uuid ? this._captureAnim() : {};
+    if (this._animActor !== actor.uuid) this._group = "all";
     this._animActor = actor.uuid;
     this.root.innerHTML = `
       ${this._htmlEffects(ctx)}
       <div class="bg3-main">
         ${this._htmlPortrait(ctx)}
+        ${this._htmlWeapons(ctx)}
         <section class="bg3-center">
           <div class="bg3-topline">
             ${this._htmlEconomy(ctx)}
             ${this._htmlSlots(ctx)}
           </div>
           ${this._htmlGrid(ctx)}
+          <div class="bg3-tabs" role="group" aria-label="Подсветка ячеек">
+            ${Object.entries({all:"Все", common:"Общие", spell:"Заклинания", gear:"Предметы", custom:"Свои"})
+              .map(([id,label]) => `<button type="button" data-action="focusGroup" data-group="${id}">${label}</button>`).join("")}
+          </div>
         </section>
-        ${this._htmlWeapons(ctx)}
         ${this._htmlSide(ctx)}
       </div>`;
+    this._focusGroup(this._group);
+    this._fit();
     this._playAnim(prevAnim);
     this._liveMoveFrame();          // идёт движение — сразу вернуть полосе текущее значение
   }
@@ -520,7 +541,10 @@ export class BG3Hud {
       ? `data-tooltip="${esc(res.name)}"`
       : `data-tooltip="${tooltipFor(res.uuid)}" data-tooltip-class="${ITEM_TOOLTIP_CLASS}"`;
     const cls = ["bg3-cell", "filled", big ? "big" : "", info.unavailable ? "unavailable" : "", info.depleted ? "depleted" : ""].join(" ");
-    return `<div class="${cls}" draggable="true" data-section="${section}" data-key="${key}"
+    const category = ["tile", "macro"].includes(res.kind) ? "custom"
+      : res.item?.type === "spell" ? "spell"
+      : res.kind === "action" || ["feat", "class", "subclass", "race", "background"].includes(res.item?.type) ? "common" : "gear";
+    return `<div class="${cls}" data-category="${category}" data-kind="${res.kind}" draggable="true" data-section="${section}" data-key="${key}"
               data-tags="${info.tags.join(" ")}" ${tip} data-tooltip-direction="UP">
       <img src="${esc(res.img)}" draggable="false">
       ${info.act ? `<span class="bg3-act-mark bg3-pip-${info.act}" style="--c:${CFG.COLORS[info.act]}"></span>` : ""}
@@ -540,7 +564,7 @@ export class BG3Hud {
     const btn = (action, icon, ok, tip) =>
       `<button type="button" data-action="${action}" ${ok ? "" : "disabled"} data-tooltip="${esc(tip)}"><i class="fas ${icon}"></i></button>`;
     const keep = "Предметы в скрытых ячейках сохраняются";
-    return `<div class="bg3-grid-wrap">
+    return `<div class="bg3-grid-wrap${rows === 1 ? " single" : ""}">
       <div class="bg3-grid" data-zone="grid" style="--cols:${cols};--rows:${rows}">${cells}</div>
       <div class="bg3-size-ctl" data-tooltip-direction="LEFT">
         <div class="bg3-size-group" data-tooltip="Ряды хотбара этого персонажа">
@@ -613,7 +637,8 @@ export class BG3Hud {
       btns.push(`<button type="button" class="bg3-side-btn bg3-ext-btn ${v.active ? "active" : ""} ${esc(v.cls ?? "")}" data-action="ext" data-ext="${esc(def.id)}"
         ${v.disabled ? "disabled" : ""} data-tooltip="${esc(v.tooltip ?? "")}">${face}${badge}</button>`);
     }
-    return `<section class="bg3-side">${btns.join("")}</section>`;
+    const dial = snap.inCombat ? btns.shift() : "";
+    return `<section class="bg3-side"><div class="bg3-tools">${btns.join("")}</div>${dial}</section>`;
   }
 
   // ── события ───────────────────────────────────────────────────────────
@@ -644,6 +669,16 @@ export class BG3Hud {
     document.addEventListener("pointerdown", (ev) => { if (this._menu && !this._menu.contains(ev.target)) this._closeMenu(); }, true);
   }
 
+  _focusGroup(group = "all") {
+    this._group = group;
+    for (const btn of this.root.querySelectorAll(".bg3-tabs button")) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.group === group));
+    }
+    for (const cell of this.root.querySelectorAll(".bg3-grid [data-category]")) {
+      cell.classList.toggle("muted", group !== "all" && cell.dataset.category !== group);
+    }
+  }
+
   async _onClick(ev) {
     const actor = this.actor;
     if (!actor) return;
@@ -662,6 +697,7 @@ export class BG3Hud {
     const actEl = t.closest("[data-action]");
     const action = actEl?.dataset.action;
     switch (action) {
+      case "focusGroup": return this._focusGroup(this._group === actEl.dataset.group ? "all" : actEl.dataset.group);
       case "config": return new ActorConfigApp(actor).render(true);
       case "portrait":
         if (this.token) { this.token.control({ releaseOthers: true }); canvas.animatePan({ x: this.token.center.x, y: this.token.center.y, duration: 250 }); }
