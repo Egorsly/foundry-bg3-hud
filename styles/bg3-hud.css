@@ -227,7 +227,7 @@ body.bg3hud-hide-macrobar #hotbar { display: none !important; }
 #bg3-hud button:focus-visible { outline: 2px solid #ffdc93; }
 #bg3-hud button i { margin: 0; }
 #bg3-hud .bg3-economy, #bg3-hud .bg3-slots { display: contents; }
-#bg3-hud :is(.bg3-eco-group,.bg3-slot-group,.bg3-move) {
+#bg3-hud :is(.bg3-eco-group,.bg3-slot-group,.bg3-linear) {
   flex: none; min-width: 40px; height: 40px;
   display: flex; align-items: center; justify-content: center; gap: 3px;
   padding: 0 6px; border: 1px solid #171311;
@@ -236,9 +236,9 @@ body.bg3hud-hide-macrobar #hotbar { display: none !important; }
 }
 #bg3-hud .turn .bg3-eco-group { border-bottom-color: #ddb874; }
 #bg3-hud .bg3-charges { display: grid; grid-template-rows: auto auto; grid-auto-flow: column; gap: 4px; align-items: center; }
-#bg3-hud .bg3-charges:has(.bg3-count), #bg3-hud .bg3-charges:has(:only-child) { display: flex; }
+#bg3-hud .bg3-charges:has(:only-child) { display: flex; }
 #bg3-hud .bg3-charges .bg3-pip-tracker { width: 10px; height: 10px; }
-#bg3-hud .bg3-charges .bg3-count { color: #fff3cc; }
+
 #bg3-hud .bg3-pip {
   --c: #fff;
   display: inline-block;
@@ -263,7 +263,7 @@ body.bg3hud-hide-macrobar #hotbar { display: none !important; }
 }
 #bg3-hud .bg3-pip-bonus.spent,
 #bg3-hud .bg3-pip-reaction.spent { background: color-mix(in srgb, var(--c) 18%, #111); }
-#bg3-hud .bg3-count { font-size: 12px; color: var(--bg3-dim); margin-left: 2px; }
+#bg3-hud .bg3-count { font: bold 16px/24px Georgia, serif; color: #fff3cc; min-width: 16px; text-align: center; cursor: pointer; }
 
 #bg3-hud .bg3-attacks {
   font-size: 12px; color: var(--bg3-dim);
@@ -272,7 +272,7 @@ body.bg3hud-hide-macrobar #hotbar { display: none !important; }
 #bg3-hud .bg3-attacks i { font-size: 13px; }
 #bg3-hud .bg3-attacks.live { color: #fff2d6; text-shadow: 0 0 5px #e0b060; }
 
-#bg3-hud .bg3-move {
+#bg3-hud .bg3-linear {
   position: relative;
   width: 81px; height: 40px;
   border: 1px solid #000;
@@ -281,7 +281,7 @@ body.bg3hud-hide-macrobar #hotbar { display: none !important; }
   overflow: hidden;
   cursor: pointer;
 }
-#bg3-hud .bg3-move-fill {
+#bg3-hud .bg3-linear .bg3-anim-fill {
   position: absolute; left: 0; bottom: 5px; height: 4px;
   background: linear-gradient(180deg, #f3d36b, #9b7a1f);
 }
@@ -298,7 +298,11 @@ body.bg3hud-hide-macrobar #hotbar { display: none !important; }
 #bg3-hud .bg3-slot-group { flex-direction: column; gap: 1px; cursor: default; }
 #bg3-hud .bg3-slot-lvl { font: bold 12px/12px Georgia, serif; color: #fff9eb; text-shadow: 0 1px 2px #000; }
 #bg3-hud .bg3-squares { display: grid; grid-template-columns: repeat(2, 9px); gap: 3px; height: 21px; }
-#bg3-hud .bg3-slot-count { font-size: 12px; color: #ccf7ff; }
+#bg3-hud .bg3-slot-group:has(.bg3-slot:only-child) { position: relative; }
+#bg3-hud .bg3-slot-group:has(.bg3-slot:only-child) .bg3-slot-lvl { position: absolute; top: 1px; }
+#bg3-hud .bg3-squares:has(:only-child) { display: flex; align-items: center; }
+#bg3-hud .bg3-slot-count { font: bold 16px/21px Georgia, serif; color: #ccf7ff; }
+#bg3-hud .pact .bg3-slot-count { color: #efbaff; }
 #bg3-hud .bg3-slot {
   width: 9px; height: 9px;
   background: #79f3ff; border: 1px solid #31cde9;
@@ -420,8 +424,23 @@ body.bg3hud-hide-macrobar #hotbar { display: none !important; }
   flex-wrap: wrap; max-height: 224px; width: max-content;
 }
 #bg3-hud .bg3-side button { margin: 0; }
+#bg3-hud .bg3-dial { position: relative; margin: 0 12px 10px 0; }
+#bg3-hud .bg3-ring { position: absolute; inset: 0; pointer-events: none; }
+#bg3-hud .bg3-ring svg { display: block; width: 100%; height: 100%; fill: none; }
+#bg3-hud .bg3-ring circle { stroke: #211708; stroke-width: 7; pointer-events: stroke; cursor: pointer; }
+#bg3-hud .bg3-ring .bg3-anim-fill {
+  stroke: #ffda70; stroke-width: 4; pointer-events: none;
+  filter: drop-shadow(0 0 2px #e59318);
+}
+#bg3-hud .bg3-ring .bg3-anim-num {
+  position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%);
+  min-width: 54px; white-space: nowrap; padding: 1px 6px;
+  background: linear-gradient(#483421,#160f09); border: 1px solid #d5aa6b;
+  border-radius: 12px; color: #ffe8ac; box-shadow: 0 1px 3px #000;
+  pointer-events: auto; cursor: pointer;
+}
 #bg3-hud .bg3-end-turn {
-  position: relative; overflow: visible; width: 98px; height: 98px; padding: 0; margin: 0 12px 10px 0;
+  position: relative; overflow: visible; width: 98px; height: 98px; padding: 0;
   border-radius: 50%;
   border: 2px solid var(--bg3-border);
   background: radial-gradient(circle at 50% 35%, #3b3124, #120e0a);

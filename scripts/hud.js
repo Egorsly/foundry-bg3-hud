@@ -238,7 +238,8 @@ export class BG3Hud {
       const fill = el.querySelector(".bg3-anim-fill");
       if (!fill) continue;
       const w = el.getBoundingClientRect().width;
-      const pct = w ? (fill.getBoundingClientRect().width / w) * 100 : Number(fill.dataset.pct);
+      const pct = fill.matches("circle") ? 100 - parseFloat(getComputedStyle(fill).strokeDashoffset)
+        : w ? (fill.getBoundingClientRect().width / w) * 100 : Number(fill.dataset.pct);
       const num = el.querySelector(".bg3-anim-num");
       out[el.dataset.anim] = { pct, num: num ? Number(num.dataset.shown ?? num.dataset.value) : null };
     }
@@ -313,6 +314,11 @@ export class BG3Hud {
     }
   }
 
+  _setFill(fill, pct) {
+    if (fill.matches("circle")) fill.style.strokeDashoffset = String(100 - Math.max(0, Math.min(100, pct)));
+    else fill.style.width = `${pct}%`;
+  }
+
   _liveMoveFrame() {
     const lm = this._liveMove;
     if (!lm) return;
@@ -323,7 +329,7 @@ export class BG3Hud {
     const max = Number(fill?.dataset.max) || lm.max;
     if (fill) {
       fill.style.transition = "none";
-      fill.style.width = `${max ? Math.max(0, Math.min(100, (lm.current / max) * 100)) : 0}%`;
+      this._setFill(fill, max ? Math.max(0, Math.min(100, (lm.current / max) * 100)) : 0);
     }
     if (num) {
       const shown = Math.round(lm.current);
@@ -347,10 +353,10 @@ export class BG3Hud {
       const dur = this._animDuration(kind, p.num, toNum);
       const ease = kind === "move" ? "linear" : "ease-out";
       fill.style.transition = "none";
-      fill.style.width = `${p.pct}%`;
-      void fill.offsetWidth;                                   // зафиксировать старую ширину
-      fill.style.transition = `width ${dur}ms ${ease}`;
-      fill.style.width = `${target}%`;
+      this._setFill(fill, p.pct);
+      fill.getBoundingClientRect(); // зафиксировать старт перехода для HTML и SVG
+      fill.style.transition = `${fill.matches("circle") ? "stroke-dashoffset" : "width"} ${dur}ms ${ease}`;
+      this._setFill(fill, target);
       if (num && p.num != null && Number.isFinite(p.num) && p.num !== toNum) {
         const from = p.num, suffix = num.dataset.suffix ?? "", t0 = performance.now();
         const step = (now) => {
@@ -420,9 +426,8 @@ export class BG3Hud {
       return `<span class="bg3-pip bg3-pip-${key} spent" style="--c:${color}" data-tooltip="${esc(title)}"></span>`;
     }
     if (res.max > CFG.MAX_PIPS) {
-      return `<span class="bg3-pip bg3-pip-${key} ${res.left ? "" : "spent"} ${extraCls}" style="--c:${color}"
-                data-pip="${key}" data-avail="${res.left > 0}" data-tooltip="${esc(title)}<br><i>${L.pipHint}</i>"></span>
-              <span class="bg3-count">${res.left}/${res.max}</span>`;
+      return `<span class="bg3-count" data-pip="${esc(key)}" data-avail="${res.left > 0}"
+                data-tooltip="${esc(title)}<br><i>ЛКМ — потратить, ПКМ — вернуть</i>">${res.left}</span>`;
     }
     let out = "";
     for (let i = 0; i < res.max; i++) {
@@ -431,6 +436,22 @@ export class BG3Hud {
                 data-pip="${key}" data-avail="${avail}" data-tooltip="${esc(title)}<br><i>${L.pipHint}</i>"></span>`;
     }
     return out;
+  }
+
+  _htmlMovement({ movement: m, inCombat }) {
+    if (!m?.tracked || !(m.max > 0)) return "";
+    const pct = Math.max(0, Math.min(100, m.left * 100 / m.max));
+    const tip = `${L.movement}: ${m.left}/${m.max} ${m.units}${m.dashes ? `<br>Рывок ×${m.dashes}` : ""}<br><i>ЛКМ — изменить</i>`;
+    const attrs = `class="bg3-anim-fill" data-pct="${pct}" data-max="${m.max}"`;
+    const meter = inCombat
+      ? `<svg viewBox="0 0 100 100" aria-hidden="true">
+           <circle cx="50" cy="50" r="46"/>
+           <circle cx="50" cy="50" r="46" ${attrs} pathLength="100" stroke-dasharray="100 100"
+             transform="rotate(-90 50 50)" style="stroke-dashoffset:${100 - pct}"/>
+         </svg>`
+      : `<div ${attrs} style="width:${pct}%"></div>`;
+    return `<div class="bg3-move ${inCombat ? "bg3-ring" : "bg3-linear"}" data-action="movement" data-anim="move" data-tooltip="${esc(tip)}">
+      ${meter}<span class="bg3-anim-num" data-value="${m.left}" data-suffix=" ${esc(m.units)}">${m.left} ${esc(m.units)}</span></div>`;
   }
 
   _htmlEconomy({ snap, cfg }) {
@@ -449,14 +470,7 @@ export class BG3Hud {
         <i class="fas fa-khanda"></i><span>${txt}</span></div>`);
     }
 
-    const m = snap.movement;
-    if (m.tracked && m.max > 0) {
-      const pct = m.max ? (m.left / m.max) * 100 : 0;
-      const tip = `${L.movement}: ${m.left}/${m.max} ${m.units}${m.dashes ? `<br>Рывок ×${m.dashes}` : ""}<br><i>ЛКМ — изменить</i>`;
-      groups.push(`<div class="bg3-move" data-action="movement" data-anim="move" data-tooltip="${esc(tip)}">
-        <div class="bg3-move-fill bg3-anim-fill" data-pct="${pct}" data-max="${m.max}" style="width:${pct}%"></div>
-        <span class="bg3-anim-num" data-value="${m.left}" data-suffix=" ${esc(m.units)}">${m.left} ${m.units}</span></div>`);
-    }
+    if (!snap.inCombat) groups.push(this._htmlMovement(snap));
 
     for (const t of snap.trackers) {
       const color = t.color || C.tracker;
@@ -474,7 +488,7 @@ export class BG3Hud {
     const spells = actor.system.spells ?? {};
     const groups = [];
     const squares = (value, max, color) => {
-      if (max > 4) return `<span class="bg3-slot-count">${Number(value) || 0}/${Number(max)}</span>`;
+      if (max > CFG.MAX_PIPS) return `<span class="bg3-slot-count">${Number(value) || 0}</span>`;
       return `<span class="bg3-squares">${Array.from({ length: max }, (_, i) => `<span class="bg3-slot ${i < value ? "" : "spent"}" style="--c:${color}"></span>`).join("")}</span>`;
     };
     for (let lvl = 1; lvl <= 9; lvl++) {
@@ -664,7 +678,7 @@ export class BG3Hud {
       btns.push(`<button type="button" class="bg3-side-btn bg3-ext-btn ${v.active ? "active" : ""} ${esc(v.cls ?? "")}" data-action="ext" data-ext="${esc(def.id)}"
         ${v.disabled ? "disabled" : ""} data-tooltip="${esc(v.tooltip ?? "")}">${face}${badge}</button>`);
     }
-    const dial = snap.inCombat ? btns.shift() : "";
+    const dial = snap.inCombat ? `<div class="bg3-dial">${btns.shift()}${this._htmlMovement(snap)}</div>` : "";
     return `<section class="bg3-side"><div class="bg3-tools">${btns.join("")}</div>${dial}</section>`;
   }
 
@@ -676,7 +690,12 @@ export class BG3Hud {
     r.addEventListener("dblclick", (ev) => {
       if (ev.target.closest("[data-action='portrait']") && !ev.target.closest("button")) this.actor?.sheet?.render(true);
     });
-    r.addEventListener("contextmenu", (ev) => { ev.preventDefault(); this._onContext(ev); });
+    r.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      const count = ev.target.closest(".bg3-count[data-pip]");
+      if (count && this.actor) return E.togglePip(this.actor, count.dataset.pip, false);
+      this._onContext(ev);
+    });
     r.addEventListener("mouseover", (ev) => this._onHover(ev, true));
     r.addEventListener("mouseout", (ev) => this._onHover(ev, false));
     r.addEventListener("dragstart", (ev) => this._onDragStart(ev));
@@ -720,6 +739,7 @@ export class BG3Hud {
     const t = ev.target;
 
     const pip = t.closest("[data-pip]");
+    if (pip?.classList.contains("bg3-count") && pip.dataset.avail !== "true") return;
     if (pip) return E.togglePip(actor, pip.dataset.pip, pip.dataset.avail === "true");
 
     const eff = t.closest("[data-effect]");
